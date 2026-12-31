@@ -2,7 +2,7 @@ app-id: org.duckstation.DuckStation
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
-command: duckstation-qt
+command: duckstation-wrapper.sh
 finish-args:
   - --device=all
   - --allow=bluetooth
@@ -17,19 +17,22 @@ modules:
   - name: duckstation
     buildsystem: simple
     build-commands:
-      - chmod +x DuckStation-*.AppImage
-      - ./DuckStation-*.AppImage --appimage-extract
-      - mv squashfs-root ${FLATPAK_DEST}
-      - mkdir -p /app/bin ${FLATPAK_DEST}/share/icons/hicolor/512x512/apps ${FLATPAK_DEST}/share/applications
-      - ln -s ${FLATPAK_DEST}/squashfs-root/AppRun /app/bin/duckstation-qt
-      - cp ${FLATPAK_DEST}/squashfs-root/org.duckstation.DuckStation.png
-        ${FLATPAK_DEST}/share/icons/hicolor/512x512/apps/org.duckstation.DuckStation.png
-      - cp ${FLATPAK_DEST}/squashfs-root/org.duckstation.DuckStation.desktop ${FLATPAK_DEST}/share/applications/org.duckstation.DuckStation.desktop
+      - install -Dt /app/bin apply_extra duckstation-wrapper.sh
+      - install -Dm644 org.duckstation.DuckStation.desktop ${FLATPAK_DEST}/share/applications/org.duckstation.DuckStation.desktop
+      - install -Dm644 org.duckstation.DuckStation.png ${FLATPAK_DEST}/share/icons/hicolor/512x512/apps/org.duckstation.DuckStation.png
       - install -Dm644 org.duckstation.DuckStation.metainfo.xml ${FLATPAK_DEST}/share/metainfo/org.duckstation.DuckStation.metainfo.xml
     sources:
-      - type: file
+      - type: script
+        dest-filename: apply_extra
+        commands:
+          - chmod +x DuckStation.AppImage
+          - ./DuckStation.AppImage --appimage-extract
+          - rm ./DuckStation.AppImage
+      - type: extra-data
         url: https://github.com/stenzek/duckstation/releases/download/v0.1-13381/DuckStation-arm64.AppImage
+        filename: DuckStation.AppImage
         sha256: 018ca8d2c4ee0556fa4ea4515d72b1da09f1365e3ced3618458788e98c728f5b
+        size: 90759424
         only-arches: [aarch64]
         x-checker-data:
           type: json
@@ -38,9 +41,11 @@ modules:
             map(select(.tag_name | startswith("v"))) | first | .assets |
             map((select(.name=="DuckStation-arm64.AppImage"))) | first | .browser_download_url
           version-query: map(select(.tag_name | startswith("v"))) | first | .tag_name
-      - type: file
+      - type: extra-data
         url: https://github.com/stenzek/duckstation/releases/download/v0.1-13381/DuckStation-x64.AppImage
+        filename: DuckStation.AppImage
         sha256: c9907a1461f53128ac6e13d81253fd9c2a4b1996b7905d4583d375b2ac258afa
+        size: 97685792
         only-arches: [x86_64]
         x-checker-data:
           type: json
@@ -51,3 +56,11 @@ modules:
           version-query: map(select(.tag_name | startswith("v"))) | first | .tag_name
       - type: file
         path: org.duckstation.DuckStation.metainfo.xml
+      - type: file
+        path: org.duckstation.DuckStation.desktop
+      - type: file
+        path: org.duckstation.DuckStation.png
+      - type: script
+        dest-filename: duckstation-wrapper.sh
+        commands:
+          - exec /app/extra/squashfs-root/AppRun "$@"
